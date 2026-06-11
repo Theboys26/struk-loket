@@ -1,0 +1,511 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistem Loket - Cetak Dot Matrix 24x14cm</title>
+    <style>
+        /* RESET & DASAR */
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f3f4f6;
+            display: flex;
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        /* AREA PANEL KONTROL */
+        .panel-kontrol {
+            width: 350px;
+            background: #ffffff;
+            padding: 20px;
+            box-shadow: 4px 0 10px rgba(0,0,0,0.05);
+            overflow-y: auto;
+            border-right: 1px solid #e5e7eb;
+            z-index: 10;
+        }
+
+        .panel-kontrol h3 { 
+            margin-bottom: 20px; 
+            font-size: 18px; 
+            color: #1f2937;
+            border-bottom: 2px solid #3b82f6;
+            padding-bottom: 10px;
+        }
+
+        .form-grup { margin-bottom: 10px; }
+        .form-grup label { 
+            display: block; 
+            font-size: 12px; 
+            margin-bottom: 4px; 
+            font-weight: 600;
+            color: #4b5563;
+        }
+        .form-grup input, .form-grup select { 
+            width: 100%; 
+            padding: 6px 8px; 
+            border: 1px solid #d1d5db; 
+            border-radius: 4px; 
+            font-family: monospace;
+            font-size: 13px;
+        }
+        
+        .btn-cetak {
+            width: 100%;
+            padding: 12px;
+            background: #10b981;
+            color: white;
+            border: none;
+            border-radius: 4px;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 20px;
+        }
+
+        .d-none { display: none !important; }
+
+        /* AREA PREVIEW */
+        .area-preview {
+            flex: 1;
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            padding: 40px 20px;
+            overflow-y: auto;
+            background-color: #9ca3af; 
+        }
+
+        /* KERTAS STRUK (Simulasi persis foto 24x14cm) */
+        .kertas-struk {
+            background: #fff;
+            width: 24cm; /* Lebar kertas continuous form */
+            height: 14cm; /* Tinggi kertas half-letter */
+            padding: 1.5cm 2cm; /* Margin fisik kertas (kiri agak lebar karena ada lubang) */
+            color: #000;
+            font-family: 'Courier New', Courier, monospace; /* Wajib dot matrix look */
+            font-size: 13px; /* Ukuran font disesuaikan agar proporsional */
+            line-height: 1.1; /* <-- UBAH DI SINI: Kurangi dari 1.3 jadi 1.1 biar rapat */
+            box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+            position: relative;
+            
+            /* Efek visual lubang kertas di kiri kanan (hanya di layar) */
+            background-image: radial-gradient(circle at 8px 50%, #9ca3af 4px, transparent 5px),
+                              radial-gradient(circle at calc(100% - 8px) 50%, #9ca3af 4px, transparent 5px);
+            background-size: 100% 1.27cm; /* Jarak standar lubang traktor */
+            background-position: left, right;
+            background-repeat: repeat-y;
+        }
+
+        /* UTILITAS TEKS STRUK MENGIKUTI FOTO */
+        .header-text { margin-bottom: 5px; }
+        .title-text { margin-left: 20px; margin-bottom: 10px; }
+        
+        /* Layout Grid yang kaku untuk meniru ketikan */
+        .data-grid {
+            display: grid;
+            grid-template-columns: 140px 10px 250px;
+            margin-bottom: 0px; /* <-- UBAH DI SINI: Hilangkan margin bottom */
+            align-items: start;
+        }
+        
+        /* Grid khusus untuk rincian tagihan yang rata kanan pada angka */
+        .amount-grid {
+            display: grid;
+            grid-template-columns: 140px 10px 30px 100px;
+            margin-bottom: 0px; /* <-- UBAH DI SINI: Hilangkan margin bottom */
+        }
+
+        .amount-grid .value { text-align: right; }
+        .amount-grid .indent { padding-left: 15px; }
+
+        .empty-line { height: 1em; } /* <-- UBAH DI SINI: Kurangi spasi kosong dari 1.3em jadi 1em */
+
+        /* Stempel LUNAS */
+        .stamp-lunas {
+            position: absolute;
+            top: 3cm;
+            right: 4cm;
+            border: 3px solid #0284c7; /* Warna biru stempel */
+            color: #0284c7;
+            padding: 10px 15px;
+            font-family: 'Arial Black', Impact, sans-serif;
+            font-size: 24px;
+            text-align: center;
+            transform: rotate(-5deg);
+            opacity: 0.6;
+            letter-spacing: 5px;
+            border-radius: 4px;
+        }
+        .stamp-lunas .stamp-date {
+            display: block;
+            font-family: 'Arial', sans-serif;
+            font-size: 14px;
+            letter-spacing: 1px;
+            margin-top: 5px;
+            font-weight: bold;
+        }
+
+        /* ========================================================== */
+        /* --- PENGATURAN CETAK (PRINT MEDIA QUERY) --- */
+        /* ========================================================== */
+        @media print {
+            @page {
+                size: 24cm 14cm;
+                margin: 0; 
+            }
+
+            body { 
+                background: transparent; 
+                display: block; 
+                margin: 0; 
+                padding: 0;
+            }
+            .panel-kontrol { display: none !important; }
+            .area-preview { padding: 0; display: block; background: transparent; }
+            
+            .kertas-struk {
+                width: 24cm;
+                height: 14cm;
+                margin: 0;
+                padding: 1cm 1.5cm; /* Sesuaikan margin cetak dengan printer lu */
+                box-shadow: none;
+                border: none;
+                background-image: none; /* Hilangkan efek lubang virtual */
+                page-break-after: always;
+            }
+        }
+    </style>
+</head>
+<body>
+
+    <!-- PANEL INPUT DATA -->
+    <div class="panel-kontrol">
+        <h3>Input Data (Mirip Foto)</h3>
+        
+        <div class="form-grup">
+            <label>Jenis Pembayaran</label>
+            <select id="in_jenis" onchange="gantiFormBiller()">
+                <option value="PLN">Listrik (PLN)</option>
+                <option value="PDAM">Air (PDAM)</option>
+            </select>
+        </div>
+
+        <div class="form-grup">
+            <label>ID Transaksi</label>
+            <input type="text" id="in_idtrans" value="3443924525" oninput="updateStruk()">
+        </div>
+        <div class="form-grup">
+            <label>No Pelanggan</label>
+            <input type="text" id="in_idpel" value="15400038606" oninput="updateStruk()">
+        </div>
+        <div class="form-grup">
+            <label>Nama</label>
+            <input type="text" id="in_nama" value="SEKOLAH SHABILLA" oninput="updateStruk()">
+        </div>
+
+        <!-- FORM KHUSUS PLN -->
+        <div id="form_pln">
+            <div class="form-grup">
+                <label>Tarif / Daya</label>
+                <input type="text" id="in_tarif" value="S2K/7700 VA" oninput="updateStruk()">
+            </div>
+            <div class="form-grup">
+                <label>Stand Meter</label>
+                <input type="text" id="in_stand" value="4852 - 6958" oninput="updateStruk()">
+            </div>
+            <div class="form-grup">
+                <label>Reff</label>
+                <textarea id="in_reff" rows="2" style="width:100%; font-family:monospace; padding:6px; font-size:12px;" oninput="updateStruk()">2BMS210Z45A6BA2896D01&#10;21882392409</textarea>
+            </div>
+        </div>
+
+        <!-- FORM KHUSUS PDAM -->
+        <div id="form_pdam" class="d-none">
+            <div class="form-grup">
+                <label>Wilayah PDAM</label>
+                <input type="text" id="in_pdam_wilayah" value="KOTA BATAM" oninput="updateStruk()">
+            </div>
+            <div class="form-grup" style="display: flex; gap: 10px;">
+                <div style="flex: 1;">
+                    <label>St. Awal</label>
+                    <input type="number" id="in_pdam_awal" value="1020" oninput="hitungPemakaian()">
+                </div>
+                <div style="flex: 1;">
+                    <label>St. Akhir</label>
+                    <input type="number" id="in_pdam_akhir" value="1055" oninput="hitungPemakaian()">
+                </div>
+            </div>
+            <div class="form-grup">
+                <label>Pemakaian (m³)</label>
+                <input type="number" id="in_pdam_pakai" value="35" readonly style="background-color: #f3f4f6;">
+            </div>
+        </div>
+
+        <div class="form-grup">
+            <label>Bulan Tagihan</label>
+            <input type="text" id="in_bulan" value="Jan26" oninput="updateStruk()">
+        </div>
+        <div class="form-grup">
+            <label>Tagihan (Rp)</label>
+            <input type="number" id="in_tagihan" value="2260491" oninput="updateStruk()">
+        </div>
+        <div class="form-grup">
+            <label>Denda (Rp)</label>
+            <input type="number" id="in_denda" value="0" oninput="updateStruk()">
+        </div>
+        <div class="form-grup">
+            <label>Lain-Lain (Rp)</label>
+            <input type="number" id="in_lain" value="0" oninput="updateStruk()">
+        </div>
+        <div class="form-grup">
+            <label>Admin Bank (Rp)</label>
+            <input type="number" id="in_admin" value="3600" oninput="updateStruk()">
+        </div>
+        
+        <div class="form-grup" style="margin-top: 15px; border-top: 1px solid #e5e7eb; padding-top: 15px;">
+            <label>📅 Tanggal Stempel LUNAS</label>
+            <input type="date" id="in_tgl_stempel" oninput="updateStruk()">
+        </div>
+        
+        <div class="form-grup" style="margin-top:10px; border-top:1px solid #e5e7eb; padding-top:12px;">
+            <label>🔗 URL Google Apps Script</label>
+            <input type="text" id="in_apps_script_url" value="https://script.google.com/macros/s/AKfycbywXR1kXClF7B_uyQeSbr4c8AfCby0s6QV7RIiXEJo2EYjhN0_fGVkhqjeCak8laBciVA/exec" style="font-size:10px;">
+        </div>
+
+        <button class="btn-cetak" onclick="cetakDanSimpan()">🖨️ Cetak & Simpan ke Sheets</button>
+        <div id="status-simpan" style="margin-top:8px; font-size:12px; text-align:center; min-height:18px; color:#6b7280;"></div>
+    </div>
+
+    <!-- TAMPILAN STRUK (Mirip persis foto) -->
+    <div class="area-preview">
+        <div class="kertas-struk" id="areaCetak">
+            
+            <!-- Stempel LUNAS -->
+            <div class="stamp-lunas">
+                L U N A S
+                <span class="stamp-date" id="out_stamp_date">13 JAN 2026</span>
+            </div>
+
+            <div class="header-text">
+                <strong>FASTPAY</strong><br>
+                VALEN<br>
+                RUKO BOTANIA 1 Blok E1
+            </div>
+
+            <div class="title-text" id="out_judul_struk">
+                Struk Pembayaran Tagihan Listrik
+            </div>
+
+            <div class="data-grid"><span>Tgl Bayar</span><span>:</span><span id="out_tgl_bayar">13-01-2026<br>13:12:16</span></div>
+            <div class="data-grid"><span>ID Transaksi</span><span>:</span><span id="out_idtrans">3443924525</span></div>
+            <div class="data-grid"><span id="lbl_idpel">No Pelanggan</span><span>:</span><span id="out_idpel">15400038606</span></div>
+            <div class="data-grid"><span>Nama</span><span>:</span><span id="out_nama">SEKOLAH SHABILLA</span></div>
+            <div class="data-grid"><span id="lbl_dyn1">Tarif/Daya</span><span>:</span><span id="out_dyn1">S2K/7700 VA</span></div>
+            <div class="data-grid"><span id="lbl_dyn2">Stand Meter</span><span>:</span><span id="out_dyn2">4852 - 6958</span></div>
+            <div class="data-grid" id="row_dyn3"><span>Reff</span><span>:</span><span id="out_reff" style="white-space: pre-wrap;">2BMS210Z45A6BA2896D01<br>21882392409</span></div>
+
+            <div class="empty-line"></div>
+
+            <div class="data-grid"><span>Rincian Tagihan</span><span></span><span></span></div>
+            <div class="amount-grid"><span class="indent" id="out_bulan">Jan26</span><span>:</span><span>Rp</span><span class="value" id="out_tagihan_detail">2.260.491</span></div>
+            <div class="amount-grid"><span class="indent">Denda</span><span>:</span><span>Rp</span><span class="value" id="out_denda">0</span></div>
+            <div class="amount-grid"><span class="indent">Lain-Lain</span><span>:</span><span>Rp</span><span class="value" id="out_lain">0</span></div>
+
+            <div class="empty-line"></div>
+
+            <div class="amount-grid"><span>Rp Tagihan</span><span>:</span><span>Rp</span><span class="value" id="out_tagihan_total">2.260.491</span></div>
+            <div class="amount-grid"><span>Admin Bank</span><span>:</span><span>Rp</span><span class="value" id="out_admin">3.600</span></div>
+
+            <div class="empty-line"></div>
+
+            <div class="amount-grid"><span>Total Bayar</span><span>:</span><span>Rp</span><span class="value" id="out_total_bayar">2.264.091</span></div>
+
+            <div class="empty-line"></div>
+
+            <div style="margin-left: 10px; margin-top: 10px;"> <!-- Tambah margin-top sedikit biar rapi -->
+                Informasi Hubungi Call Center 123 Atau Hub<br>
+                <span style="margin-left: 60px;">PLN Terdekat</span><br>
+                <br>
+                <span style="margin-left: 70px;">Sah, Mohon Disimpan</span>
+            </div>
+
+        </div>
+    </div>
+
+    <script>
+        function formatUang(angka) { 
+            if(angka === 0) return "0";
+            return new Intl.NumberFormat('id-ID').format(angka); 
+        }
+
+        function hitungPemakaian() {
+            const awal = parseInt(document.getElementById('in_pdam_awal').value) || 0;
+            const akhir = parseInt(document.getElementById('in_pdam_akhir').value) || 0;
+            const pakai = akhir - awal;
+            document.getElementById('in_pdam_pakai').value = pakai > 0 ? pakai : 0;
+            updateStruk();
+        }
+
+        function gantiFormBiller() {
+            const jenis = document.getElementById('in_jenis').value;
+            if (jenis === 'PLN') {
+                document.getElementById('form_pln').classList.remove('d-none');
+                document.getElementById('form_pdam').classList.add('d-none');
+            } else {
+                document.getElementById('form_pln').classList.add('d-none');
+                document.getElementById('form_pdam').classList.remove('d-none');
+            }
+            updateStruk();
+        }
+
+        function updateStruk() {
+            const jenis = document.getElementById('in_jenis').value;
+
+            document.getElementById('out_idtrans').innerText = document.getElementById('in_idtrans').value;
+            document.getElementById('out_idpel').innerText = document.getElementById('in_idpel').value;
+            document.getElementById('out_nama').innerText = document.getElementById('in_nama').value;
+            document.getElementById('out_bulan').innerText = document.getElementById('in_bulan').value;
+            
+            // Logika Dinamis Tampilan Berdasarkan Biller
+            if (jenis === 'PLN') {
+                document.getElementById('out_judul_struk').innerText = "Struk Pembayaran Tagihan Listrik";
+                document.getElementById('lbl_idpel').innerText = "No Pelanggan";
+                
+                document.getElementById('lbl_dyn1').innerText = "Tarif/Daya";
+                document.getElementById('out_dyn1').innerText = document.getElementById('in_tarif').value;
+                
+                document.getElementById('lbl_dyn2').innerText = "Stand Meter";
+                document.getElementById('out_dyn2').innerText = document.getElementById('in_stand').value;
+                
+                document.getElementById('row_dyn3').classList.remove('d-none');
+                document.getElementById('out_reff').innerText = document.getElementById('in_reff').value;
+            } else {
+                document.getElementById('out_judul_struk').innerText = "Struk Pembayaran Tagihan Air PDAM";
+                document.getElementById('lbl_idpel').innerText = "No Sambungan";
+                
+                document.getElementById('lbl_dyn1').innerText = "Wilayah";
+                document.getElementById('out_dyn1').innerText = document.getElementById('in_pdam_wilayah').value;
+                
+                document.getElementById('lbl_dyn2').innerText = "St. Awal - Akhir";
+                const stAwal = document.getElementById('in_pdam_awal').value;
+                const stAkhir = document.getElementById('in_pdam_akhir').value;
+                const pakai = document.getElementById('in_pdam_pakai').value;
+                document.getElementById('out_dyn2').innerText = `${stAwal} - ${stAkhir} (${pakai} m3)`;
+                
+                document.getElementById('row_dyn3').classList.add('d-none');
+            }
+            
+            const tagihan = parseInt(document.getElementById('in_tagihan').value) || 0;
+            const denda = parseInt(document.getElementById('in_denda').value) || 0;
+            const lain = parseInt(document.getElementById('in_lain').value) || 0;
+            const admin = parseInt(document.getElementById('in_admin').value) || 0;
+            
+            // Logika total: Tagihan + denda + lain = Total Tagihan kotor, lalu ditambah admin
+            const rpTagihan = tagihan + denda + lain;
+            const totalBayar = rpTagihan + admin;
+
+            document.getElementById('out_tagihan_detail').innerText = formatUang(tagihan);
+            document.getElementById('out_denda').innerText = formatUang(denda);
+            document.getElementById('out_lain').innerText = formatUang(lain);
+            
+            document.getElementById('out_tagihan_total').innerText = formatUang(rpTagihan);
+            document.getElementById('out_admin').innerText = formatUang(admin);
+            document.getElementById('out_total_bayar').innerText = formatUang(totalBayar);
+
+            // Update tanggal stempel dari input
+            const tglInput = document.getElementById('in_tgl_stempel').value;
+            if (tglInput) {
+                const dt = new Date(tglInput + 'T00:00:00');
+                const monthNames = ["JAN","FEB","MAR","APR","MEI","JUN","JUL","AGU","SEP","OKT","NOV","DES"];
+                document.getElementById('out_stamp_date').innerText = `${dt.getDate()} ${monthNames[dt.getMonth()]} ${dt.getFullYear()}`;
+            }
+        }
+
+        async function cetakDanSimpan() {
+            const statusEl = document.getElementById('status-simpan');
+            const url = document.getElementById('in_apps_script_url').value.trim();
+
+            // Kumpulkan semua data dari form
+            const jenis = document.getElementById('in_jenis').value;
+            const tagihan   = parseInt(document.getElementById('in_tagihan').value) || 0;
+            const denda     = parseInt(document.getElementById('in_denda').value) || 0;
+            const lain      = parseInt(document.getElementById('in_lain').value) || 0;
+            const admin     = parseInt(document.getElementById('in_admin').value) || 0;
+            const totalBayar = tagihan + denda + lain + admin;
+
+            // Info dinamis tergantung jenis
+            let infoDin1 = '', infoDin2 = '';
+            if (jenis === 'PLN') {
+                infoDin1 = document.getElementById('in_tarif').value;
+                infoDin2 = document.getElementById('in_stand').value;
+            } else {
+                infoDin1 = document.getElementById('in_pdam_wilayah').value;
+                const a = document.getElementById('in_pdam_awal').value;
+                const b = document.getElementById('in_pdam_akhir').value;
+                const p = document.getElementById('in_pdam_pakai').value;
+                infoDin2 = `${a} - ${b} (${p} m3)`;
+            }
+
+            const payload = {
+                jenis:       jenis,
+                idTransaksi: document.getElementById('in_idtrans').value,
+                idPelanggan: document.getElementById('in_idpel').value,
+                nama:        document.getElementById('in_nama').value,
+                tglBayar:    document.getElementById('out_tgl_bayar').innerText.replace('\n', ' '),
+                bulan:       document.getElementById('in_bulan').value,
+                tagihan,
+                denda,
+                lainLain:    lain,
+                adminBank:   admin,
+                totalBayar,
+                infoDin1,
+                infoDin2,
+                tglStempel:  document.getElementById('out_stamp_date').innerText
+            };
+
+            // Simpan ke Sheets kalau URL sudah diisi
+            if (url) {
+                statusEl.style.color = '#6b7280';
+                statusEl.innerText = '⏳ Menyimpan ke Google Sheets...';
+                try {
+                    // Kirim via GET + no-cors untuk bypass CORS dari file lokal
+                    const params = new URLSearchParams({ data: JSON.stringify(payload) });
+                    await fetch(`${url}?${params.toString()}`, { method: 'GET', mode: 'no-cors' });
+                    statusEl.style.color = '#10b981';
+                    statusEl.innerText = '✅ Data terkirim ke Google Sheets!';
+                } catch (err) {
+                    statusEl.style.color = '#ef4444';
+                    statusEl.innerText = '❌ Gagal kirim: ' + err.message;
+                }
+            } else {
+                statusEl.style.color = '#f59e0b';
+                statusEl.innerText = '⚠️ URL Apps Script belum diisi — data tidak disimpan';
+            }
+
+            // Cetak tetap jalan
+            window.print();
+        }
+
+        window.onload = function() {
+            const now = new Date();
+            const pad = (n) => n < 10 ? '0'+n : n;
+            
+            // Set default input tanggal stempel ke hari ini
+            const todayStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+            document.getElementById('in_tgl_stempel').value = todayStr;
+            
+            // Format 13-01-2026 \n 13:12:16
+            const tglBayar = `${pad(now.getDate())}-${pad(now.getMonth()+1)}-${now.getFullYear()}\n${pad(now.getHours())}:${pad(now.getMinutes())}:${pad(now.getSeconds())}`;
+            document.getElementById('out_tgl_bayar').innerText = tglBayar;
+
+            // Format Stempel: 13 JAN 2026
+            const monthNames = ["JAN", "FEB", "MAR", "APR", "MEI", "JUN", "JUL", "AGU", "SEP", "OKT", "NOV", "DES"];
+            document.getElementById('out_stamp_date').innerText = `${now.getDate()} ${monthNames[now.getMonth()]} ${now.getFullYear()}`;
+            
+            updateStruk();
+        }
+    </script>
+</body>
+</html>
