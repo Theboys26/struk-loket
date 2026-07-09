@@ -265,6 +265,11 @@
         </div>
         
         <div class="form-grup" style="margin-top: 15px; border-top: 1px solid #e5e7eb; padding-top: 15px;">
+            <label>📅 Tanggal &amp; Jam Bayar</label>
+            <input type="datetime-local" id="in_tgl_bayar" oninput="updateStruk()">
+        </div>
+
+        <div class="form-grup" style="margin-top: 8px;">
             <label>📅 Tanggal Stempel LUNAS</label>
             <input type="date" id="in_tgl_stempel" oninput="updateStruk()">
         </div>
@@ -414,6 +419,15 @@
             document.getElementById('out_admin').innerText = formatUang(admin);
             document.getElementById('out_total_bayar').innerText = formatUang(totalBayar);
 
+            // Update Tgl Bayar dari input datetime-local
+            const dtInput = document.getElementById('in_tgl_bayar').value;
+            if (dtInput) {
+                const dt = new Date(dtInput);
+                const pad2 = (n) => n < 10 ? '0'+n : n;
+                const tglStr = `${pad2(dt.getDate())}-${pad2(dt.getMonth()+1)}-${dt.getFullYear()}\n${pad2(dt.getHours())}:${pad2(dt.getMinutes())}:00`;
+                document.getElementById('out_tgl_bayar').innerText = tglStr;
+            }
+
             // Update tanggal stempel dari input
             const tglInput = document.getElementById('in_tgl_stempel').value;
             if (tglInput) {
@@ -492,8 +506,10 @@
             const now = new Date();
             const pad = (n) => n < 10 ? '0'+n : n;
             
-            // Set default input tanggal stempel ke hari ini
+            // Set default datetime-local ke sekarang
             const todayStr = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())}`;
+            const nowLocal = `${todayStr}T${pad(now.getHours())}:${pad(now.getMinutes())}`;
+            document.getElementById('in_tgl_bayar').value = nowLocal;
             document.getElementById('in_tgl_stempel').value = todayStr;
             
             // Format 13-01-2026 \n 13:12:16
