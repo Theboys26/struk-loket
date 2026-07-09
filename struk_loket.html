@@ -125,26 +125,33 @@
         /* Stempel LUNAS */
         .stamp-lunas {
             position: absolute;
-            top: 3cm;
-            right: 4cm;
-            border: 3px solid #0284c7; /* Warna biru stempel */
+            top: 2.5cm;
+            right: 3.5cm;
+            border: 5px solid #0284c7;
             color: #0284c7;
-            padding: 10px 15px;
+            padding: 8px 14px;
             font-family: 'Arial Black', Impact, sans-serif;
-            font-size: 24px;
             text-align: center;
-            transform: rotate(-5deg);
-            opacity: 0.6;
-            letter-spacing: 5px;
+            transform: rotate(-8deg);
+            opacity: 0.75;
             border-radius: 4px;
+            line-height: 1.2;
+        }
+        .stamp-lunas .stamp-word {
+            display: block;
+            font-size: 28px;
+            letter-spacing: 6px;
+            font-weight: 900;
         }
         .stamp-lunas .stamp-date {
             display: block;
             font-family: 'Arial', sans-serif;
-            font-size: 14px;
+            font-size: 13px;
             letter-spacing: 1px;
-            margin-top: 5px;
             font-weight: bold;
+            border-top: 2px solid #0284c7;
+            margin-top: 5px;
+            padding-top: 4px;
         }
 
         /* ========================================================== */
@@ -289,7 +296,7 @@
             
             <!-- Stempel LUNAS -->
             <div class="stamp-lunas">
-                L U N A S
+                <span class="stamp-word">L U N A S</span>
                 <span class="stamp-date" id="out_stamp_date">13 JAN 2026</span>
             </div>
 
